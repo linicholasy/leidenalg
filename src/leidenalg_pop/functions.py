@@ -3,6 +3,7 @@ import igraph as _ig
 from . import _c_leiden
 from ._c_leiden import ALL_COMMS
 from ._c_leiden import ALL_NEIGH_COMMS
+from ._c_leiden import TOUCHING_COMMS
 from ._c_leiden import RAND_COMM
 from ._c_leiden import RAND_NEIGH_COMM
 

@@ -813,7 +813,8 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
                eg_lambda=0.0, eg_lambda2=0.0, eg_target=0.0,
                cont_lambda=0.0, cont_lambda2=0.0,
                pop_relative=False, community_count_floor_only=False,
-               pop_count_exponent=1.0):
+               pop_count_exponent=1.0,
+               bg_parent=None, bg_share=None, bg_matrix=None):
     """
     Parameters
     ----------
@@ -902,6 +903,15 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
       zero while the community count is at or above the target, so it does
       not distort the early steps of the optimisation, which start from a
       near-singleton partition. Defaults to :obj:`False` (two-way penalty).
+
+    bg_parent, bg_share, bg_matrix
+      Background flows: a dense set of weights that is never written out. Every
+      pair of different vertices ``u, v`` carries an extra weight
+      ``bg_share[u] * bg_share[v] * bg_matrix[bg_parent[u], bg_parent[v]]`` on
+      top of the graph's edges. Put weight inside a vertex on a self-loop.
+      ``bg_matrix`` is a symmetric float64 array with one row per parent.
+      Works with :meth:`Optimiser.move_nodes`, not with
+      :func:`find_partition`, which has to collapse the graph.
     """
     if initial_membership is not None:
       initial_membership = list(initial_membership)
@@ -946,6 +956,15 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
         neighbors = graph.vs[neighbors]
       neighbors = [list(row) for row in neighbors]
 
+    if bg_matrix is not None:
+      if not isinstance(bg_matrix, bytes):
+        shape = bg_matrix.shape
+        if len(shape) != 2 or shape[0] != shape[1] or str(bg_matrix.dtype) != 'float64':
+          raise ValueError("bg_matrix must be a square float64 array")
+        bg_matrix = bg_matrix.tobytes()
+      bg_parent = [int(x) for x in bg_parent]
+      bg_share = [float(x) for x in bg_share]
+
     self.pop_lambda = pop_lambda
     self.pop_lambda2 = pop_lambda2
     self.pop_threshold = pop_threshold
@@ -964,6 +983,7 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
     self._rep_votes = rep_votes
     self._other_votes = other_votes
     self._neighbors = neighbors
+    self._bg = dict(bg_parent=bg_parent, bg_share=bg_share, bg_matrix=bg_matrix)
 
     self._partition = _c_leiden._new_RBConfigurationVertexPartition(pygraph_t,
         initial_membership, weights, resolution_parameter,
@@ -973,7 +993,7 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
         eg_lambda, eg_lambda2, eg_target,
         cont_lambda, cont_lambda2,
         int(pop_relative), int(community_count_floor_only),
-        float(pop_count_exponent))
+        float(pop_count_exponent), bg_parent, bg_share, bg_matrix)
     self._update_internal_membership()
 
   def __deepcopy__(self, memo):
@@ -997,7 +1017,8 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
                                                    cont_lambda2=self.cont_lambda2,
                                                    pop_relative=self.pop_relative,
                                                    community_count_floor_only=self.community_count_floor_only,
-                                                   pop_count_exponent=self.pop_count_exponent)
+                                                   pop_count_exponent=self.pop_count_exponent,
+                                                   **self._bg)
     return new_partition
 
 class CPMVertexPartition(LinearResolutionParameterVertexPartition):

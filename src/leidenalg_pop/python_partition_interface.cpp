@@ -1,3 +1,4 @@
+#include <cstring>
 #include "python_partition_interface.h"
 
 Graph* create_graph_from_py(PyObject* py_obj_graph, PyObject* py_node_sizes)
@@ -524,6 +525,9 @@ extern "C"
     int pop_relative = 0;
     int community_count_floor_only = 0;
     double pop_count_exponent = 1.0;
+    PyObject* py_bg_parent = NULL;
+    PyObject* py_bg_share = NULL;
+    PyObject* py_bg_matrix = NULL;
 
     static const char* kwlist[] = {"graph", "initial_membership", "weights", "resolution_parameter",
                                    "node_pop", "pop_lambda", "pop_lambda2", "pop_threshold",
@@ -532,9 +536,10 @@ extern "C"
                                    "eg_lambda", "eg_lambda2", "eg_target",
                                    "cont_lambda", "cont_lambda2",
                                    "pop_relative", "community_count_floor_only",
-                                   "pop_count_exponent", NULL};
+                                   "pop_count_exponent",
+                                   "bg_parent", "bg_share", "bg_matrix", NULL};
 
-    if (!PyArg_ParseTupleAndKeywords(args, keywds, "O|OOdOdddidOOOOdddddiid", (char**) kwlist,
+    if (!PyArg_ParseTupleAndKeywords(args, keywds, "O|OOdOdddidOOOOdddddiidOOO", (char**) kwlist,
                                      &py_obj_graph, &py_initial_membership, &py_weights, &resolution_parameter,
                                      &py_node_pop, &pop_lambda, &pop_lambda2, &pop_threshold,
                                      &target_communities, &community_count_lambda,
@@ -542,7 +547,8 @@ extern "C"
                                      &eg_lambda, &eg_lambda2, &eg_target,
                                      &cont_lambda, &cont_lambda2,
                                      &pop_relative, &community_count_floor_only,
-                                     &pop_count_exponent))
+                                     &pop_count_exponent,
+                                     &py_bg_parent, &py_bg_share, &py_bg_matrix))
         return NULL;
 
     try
@@ -609,6 +615,19 @@ extern "C"
           }
         }
         graph->set_neighbors(neighbors);
+      }
+
+      if (py_bg_matrix != NULL && py_bg_matrix != Py_None)
+      {
+        // The matrix arrives as the raw bytes of a square float64 array.
+        char* buf = NULL;
+        Py_ssize_t len = 0;
+        if (PyBytes_AsStringAndSize(py_bg_matrix, &buf, &len) != 0)
+          throw Exception("Background matrix must be passed as bytes.");
+        vector<double> B((size_t)len/sizeof(double));
+        memcpy(B.data(), buf, B.size()*sizeof(double));
+        graph->set_background(create_size_t_vector(py_bg_parent),
+                              create_double_vector(py_bg_share, "bg_share", graph->vcount()), B);
       }
 
       RBConfigurationVertexPartition* partition = NULL;

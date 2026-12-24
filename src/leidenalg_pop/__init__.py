@@ -65,6 +65,7 @@ not immediately available in :func:`leidenalg.find_partition`.
 """
 from .functions import ALL_COMMS
 from .functions import ALL_NEIGH_COMMS
+from .functions import TOUCHING_COMMS
 from .functions import RAND_COMM
 from .functions import RAND_NEIGH_COMM
 
