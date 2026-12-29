@@ -528,6 +528,7 @@ extern "C"
     PyObject* py_bg_parent = NULL;
     PyObject* py_bg_share = NULL;
     PyObject* py_bg_matrix = NULL;
+    PyObject* py_average_sizes = NULL;
 
     static const char* kwlist[] = {"graph", "initial_membership", "weights", "resolution_parameter",
                                    "node_pop", "pop_lambda", "pop_lambda2", "pop_threshold",
@@ -537,9 +538,9 @@ extern "C"
                                    "cont_lambda", "cont_lambda2",
                                    "pop_relative", "community_count_floor_only",
                                    "pop_count_exponent",
-                                   "bg_parent", "bg_share", "bg_matrix", NULL};
+                                   "bg_parent", "bg_share", "bg_matrix", "average_sizes", NULL};
 
-    if (!PyArg_ParseTupleAndKeywords(args, keywds, "O|OOdOdddidOOOOdddddiidOOO", (char**) kwlist,
+    if (!PyArg_ParseTupleAndKeywords(args, keywds, "O|OOdOdddidOOOOdddddiidOOOO", (char**) kwlist,
                                      &py_obj_graph, &py_initial_membership, &py_weights, &resolution_parameter,
                                      &py_node_pop, &pop_lambda, &pop_lambda2, &pop_threshold,
                                      &target_communities, &community_count_lambda,
@@ -548,13 +549,18 @@ extern "C"
                                      &cont_lambda, &cont_lambda2,
                                      &pop_relative, &community_count_floor_only,
                                      &pop_count_exponent,
-                                     &py_bg_parent, &py_bg_share, &py_bg_matrix))
+                                     &py_bg_parent, &py_bg_share, &py_bg_matrix, &py_average_sizes))
         return NULL;
 
     try
     {
 
-      Graph* graph = create_graph_from_py(py_obj_graph, NULL, py_weights);
+      // With average_sizes, weights may be negative and the sizes are the divisor.
+      bool average_inside = py_average_sizes != NULL && py_average_sizes != Py_None;
+      Graph* graph = create_graph_from_py(py_obj_graph, average_inside ? py_average_sizes : NULL, py_weights,
+                                          !average_inside, false);
+      if (average_inside && graph->is_directed())
+        throw Exception("average_sizes needs an undirected graph.");
 
       if (py_node_pop != NULL && py_node_pop != Py_None)
       {
@@ -653,6 +659,8 @@ extern "C"
                                                        cont_lambda, cont_lambda2,
                                                        pop_relative, community_count_floor_only,
                                                        pop_count_exponent);
+
+      partition->average_inside = average_inside ? 1 : 0;
 
       // Do *NOT* forget to remove the graph upon deletion
       partition->destructor_delete_graph = true;

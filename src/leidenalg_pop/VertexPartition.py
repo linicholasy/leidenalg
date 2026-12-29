@@ -814,7 +814,7 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
                cont_lambda=0.0, cont_lambda2=0.0,
                pop_relative=False, community_count_floor_only=False,
                pop_count_exponent=1.0,
-               bg_parent=None, bg_share=None, bg_matrix=None):
+               bg_parent=None, bg_share=None, bg_matrix=None, average_sizes=None):
     """
     Parameters
     ----------
@@ -912,6 +912,14 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
       ``bg_matrix`` is a symmetric float64 array with one row per parent.
       Works with :meth:`Optimiser.move_nodes`, not with
       :func:`find_partition`, which has to collapse the graph.
+
+    average_sizes : list of double
+      If given, the modularity part of the objective is replaced by the sum
+      over communities of the weight inside, divided by the community's total
+      size. Weights may then be negative and the resolution is not used. With
+      weights ``p_i p_j <x_i, x_j>`` (half of that on self-loops) and sizes
+      ``p_i``, that is half the between-community sum of squares of ``x``.
+      The penalties are unchanged. Defaults to None (modularity).
     """
     if initial_membership is not None:
       initial_membership = list(initial_membership)
@@ -983,7 +991,9 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
     self._rep_votes = rep_votes
     self._other_votes = other_votes
     self._neighbors = neighbors
-    self._bg = dict(bg_parent=bg_parent, bg_share=bg_share, bg_matrix=bg_matrix)
+    if average_sizes is not None:
+      average_sizes = [float(x) for x in average_sizes]
+    self._bg = dict(bg_parent=bg_parent, bg_share=bg_share, bg_matrix=bg_matrix, average_sizes=average_sizes)
 
     self._partition = _c_leiden._new_RBConfigurationVertexPartition(pygraph_t,
         initial_membership, weights, resolution_parameter,
@@ -993,7 +1003,7 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
         eg_lambda, eg_lambda2, eg_target,
         cont_lambda, cont_lambda2,
         int(pop_relative), int(community_count_floor_only),
-        float(pop_count_exponent), bg_parent, bg_share, bg_matrix)
+        float(pop_count_exponent), bg_parent, bg_share, bg_matrix, average_sizes)
     self._update_internal_membership()
 
   def __deepcopy__(self, memo):
