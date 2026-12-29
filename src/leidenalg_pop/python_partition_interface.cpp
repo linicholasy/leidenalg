@@ -630,10 +630,12 @@ extern "C"
         Py_ssize_t len = 0;
         if (PyBytes_AsStringAndSize(py_bg_matrix, &buf, &len) != 0)
           throw Exception("Background matrix must be passed as bytes.");
-        vector<double> B((size_t)len/sizeof(double));
-        memcpy(B.data(), buf, B.size()*sizeof(double));
+        // Used in place, not copied: the Python partition keeps the bytes alive (self._bg).
+        if ((size_t)buf % sizeof(double) != 0)
+          throw Exception("Background matrix is not aligned.");
         graph->set_background(create_size_t_vector(py_bg_parent),
-                              create_double_vector(py_bg_share, "bg_share", graph->vcount()), B);
+                              create_double_vector(py_bg_share, "bg_share", graph->vcount()),
+                              (const double*) buf, (size_t)len/sizeof(double));
       }
 
       RBConfigurationVertexPartition* partition = NULL;

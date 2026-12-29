@@ -909,7 +909,8 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
       pair of different vertices ``u, v`` carries an extra weight
       ``bg_share[u] * bg_share[v] * bg_matrix[bg_parent[u], bg_parent[v]]`` on
       top of the graph's edges. Put weight inside a vertex on a self-loop.
-      ``bg_matrix`` is a symmetric float64 array with one row per parent.
+      ``bg_matrix`` is a symmetric float64 array with one row per parent, or its
+      bytes. Bytes are used in place, so partitions can share one copy.
       Works with :meth:`Optimiser.move_nodes`, not with
       :func:`find_partition`, which has to collapse the graph.
 
