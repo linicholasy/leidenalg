@@ -814,7 +814,8 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
                cont_lambda=0.0, cont_lambda2=0.0,
                pop_relative=False, community_count_floor_only=False,
                pop_count_exponent=1.0,
-               bg_parent=None, bg_share=None, bg_matrix=None, average_sizes=None):
+               bg_parent=None, bg_share=None, bg_matrix=None, average_sizes=None,
+               seat_lambda=0.0, seat_width=0.0):
     """
     Parameters
     ----------
@@ -921,6 +922,12 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
       weights ``p_i p_j <x_i, x_j>`` (half of that on self-loops) and sizes
       ``p_i``, that is half the between-community sum of squares of ``x``.
       The penalties are unchanged. Defaults to None (modularity).
+
+    seat_lambda, seat_width : double
+      Adds ``seat_lambda`` times a smooth count of the seats D wins: the sum
+      over communities of ``Phi((D/(D+R) - 0.5)/seat_width)``, with ``Phi`` the
+      normal distribution function. Needs ``dem_votes`` and ``rep_votes``. A
+      negative ``seat_lambda`` favours R. Defaults to 0.0 (off).
     """
     if initial_membership is not None:
       initial_membership = list(initial_membership)
@@ -994,7 +1001,7 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
     self._neighbors = neighbors
     if average_sizes is not None:
       average_sizes = [float(x) for x in average_sizes]
-    self._bg = dict(bg_parent=bg_parent, bg_share=bg_share, bg_matrix=bg_matrix, average_sizes=average_sizes)
+    self._bg = dict(bg_parent=bg_parent, bg_share=bg_share, bg_matrix=bg_matrix, average_sizes=average_sizes, seat_lambda=float(seat_lambda), seat_width=float(seat_width))
 
     self._partition = _c_leiden._new_RBConfigurationVertexPartition(pygraph_t,
         initial_membership, weights, resolution_parameter,
@@ -1004,7 +1011,8 @@ class RBConfigurationVertexPartition(LinearResolutionParameterVertexPartition):
         eg_lambda, eg_lambda2, eg_target,
         cont_lambda, cont_lambda2,
         int(pop_relative), int(community_count_floor_only),
-        float(pop_count_exponent), bg_parent, bg_share, bg_matrix, average_sizes)
+        float(pop_count_exponent), bg_parent, bg_share, bg_matrix, average_sizes,
+        float(seat_lambda), float(seat_width))
     self._update_internal_membership()
 
   def __deepcopy__(self, memo):
